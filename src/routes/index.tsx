@@ -340,6 +340,11 @@ function Testimonials() {
             </figure>
           ))}
       </div>
+      <div className="mt-8 text-center">
+        <Button asChild variant="outline" size="lg">
+          <Link to="/reviews">See All Reviews <ArrowRight className="h-4 w-4" /></Link>
+        </Button>
+      </div>
     </section>
   );
 }
