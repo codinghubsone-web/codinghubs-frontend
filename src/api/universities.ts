@@ -51,3 +51,15 @@ export const useUniversities = () => {
     queryFn: getUniversities,
   });
 };
+
+export function universityInitials(name: string) {
+  const parts = name
+    .split(/\s+/)
+    .filter((word) => word && !["of", "the", "and", "&"].includes(word.toLowerCase()));
+  const letters = parts.map((word) => word[0]).join("").toUpperCase();
+  return letters || name.slice(0, 3).toUpperCase();
+}
+
+export function hasUniversityLogo(logo?: string) {
+  return Boolean(logo?.trim());
+}

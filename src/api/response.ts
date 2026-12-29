@@ -10,6 +10,7 @@ export type ResponsePayload = {
   message?: string;
   course?: string;
   qualification?: string;
+  university?: string;
 };
 
 export const submitResponse = async (payload: ResponsePayload) => {
@@ -17,9 +18,14 @@ export const submitResponse = async (payload: ResponsePayload) => {
   return response.data;
 };
 
-export const submitContactResponse = (payload: Omit<ResponsePayload, "responseType" | "course" | "qualification">) =>
-  submitResponse({ ...payload, responseType: "general" });
+export const submitContactResponse = (
+  payload: Omit<ResponsePayload, "responseType" | "course" | "qualification" | "university">,
+) => submitResponse({ ...payload, responseType: "general" });
 
 export const submitAdmissionResponse = (
-  payload: Omit<ResponsePayload, "responseType"> & { course: string; qualification: string },
+  payload: Omit<ResponsePayload, "responseType"> & {
+    course: string;
+    qualification: string;
+    university: string;
+  },
 ) => submitResponse({ ...payload, responseType: "registration" });

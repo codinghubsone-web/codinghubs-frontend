@@ -2,8 +2,9 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Building2, CheckCircle2, GraduationCap, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Layout } from "@/components/site/Layout";
-import { useUniversities, type University } from "@/api/universities";
+import { hasUniversityLogo, universityInitials, useUniversities, type University } from "@/api/universities";
 import { mediaUrl } from "@/lib/config";
+import { useState } from "react";
 
 export const Route = createFileRoute("/universities")({
   head: () => ({
@@ -20,14 +21,6 @@ export const Route = createFileRoute("/universities")({
   }),
   component: UniversitiesPage,
 });
-
-function universityShort(name: string) {
-  const parts = name
-    .split(/\s+/)
-    .filter((word) => !["of", "the", "and", "&"].includes(word.toLowerCase()));
-  const letters = parts.map((word) => word[0]).join("").toUpperCase();
-  return letters.slice(0, 3) || name.slice(0, 3).toUpperCase();
-}
 
 function formatUniversityType(type?: string) {
   if (!type) return "";
@@ -52,8 +45,10 @@ function formatEducationType(educationType?: string) {
 }
 
 function UniversityCard({ university }: { university: University }) {
-  const short = universityShort(university.name);
-  const logo = mediaUrl(university.logo);
+  const short = universityInitials(university.name);
+  const logoSrc = hasUniversityLogo(university.logo) ? mediaUrl(university.logo) : "";
+  const [logoFailed, setLogoFailed] = useState(false);
+  const showLogo = Boolean(logoSrc) && !logoFailed;
   const courses = (university.courses ?? []).filter((course) => course.isActive !== false);
   const typeLabel = formatUniversityType(university.type);
   const mode = formatEducationType(university.educationType);
@@ -61,9 +56,14 @@ function UniversityCard({ university }: { university: University }) {
   return (
     <article className="rounded-2xl border bg-card p-6 hover:shadow-elegant hover:border-primary/40 transition">
       <div className="flex items-start justify-between gap-3">
-        <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-primary text-primary-foreground font-extrabold">
-          {logo ? (
-            <img src={logo} alt={university.name} className="h-full w-full object-contain bg-white p-1" />
+        <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-primary text-primary-foreground font-extrabold text-sm tracking-wide">
+          {showLogo ? (
+            <img
+              src={logoSrc}
+              alt=""
+              className="h-full w-full object-contain bg-white p-1"
+              onError={() => setLogoFailed(true)}
+            />
           ) : (
             short
           )}
@@ -86,7 +86,9 @@ function UniversityCard({ university }: { university: University }) {
         </div>
       ) : null}
       <Button asChild variant="cta" size="sm" className="mt-5 w-full">
-        <Link to="/admission">Apply for {short} <ArrowRight className="h-3.5 w-3.5" /></Link>
+        <Link to="/admission" search={{ university: university.id }}>
+          Apply for {short} <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
       </Button>
     </article>
   );

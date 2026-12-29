@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { isAxiosError } from "axios";
 import { CheckCircle2, Sparkles } from "lucide-react";
@@ -9,13 +9,14 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Layout } from "@/components/site/Layout";
-import { useActiveCourseList } from "@/api/allCourses";
 import { submitAdmissionResponse } from "@/api/response";
+import { useUniversities } from "@/api/universities";
 
 export const Route = createFileRoute("/admission")({
   validateSearch: (search: Record<string, unknown>) => ({
     course: typeof search.course === "string" ? search.course : undefined,
     qualification: typeof search.qualification === "string" ? search.qualification : undefined,
+    university: typeof search.university === "string" ? search.university : undefined,
   }),
   head: () => ({
     meta: [
@@ -49,6 +50,7 @@ const schema = z.object({
   name: z.string().trim().min(2, "Please enter your name").max(80),
   phone: z.string().trim().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit mobile"),
   email: z.string().trim().email("Enter a valid email").max(120),
+  university: z.string().min(1, "Please select a university"),
   course: z.string().min(1, "Please select a course"),
   qualification: z.string().min(1, "Please select qualification"),
   message: z.string().trim().max(500).optional().or(z.literal("")),
@@ -59,9 +61,41 @@ function AdmissionPage() {
   const [submitted, setSubmitted] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+  const [universityId, setUniversityId] = useState(search.university ?? "");
   const [courseId, setCourseId] = useState(search.course ?? "");
   const [qualification, setQualification] = useState(mapEligibility(search.qualification));
-  const { data: courses = [], isLoading: coursesLoading } = useActiveCourseList();
+  const { data: universities = [], isLoading: universitiesLoading } = useUniversities();
+
+  const selectedUniversity = useMemo(
+    () => universities.find((item) => item.id === universityId),
+    [universities, universityId],
+  );
+
+  const courses = useMemo(
+    () => (selectedUniversity?.courses ?? []).filter((course) => course.isActive !== false),
+    [selectedUniversity],
+  );
+
+  useEffect(() => {
+    if (!universities.length) return;
+    if (search.university && universities.some((item) => item.id === search.university)) {
+      setUniversityId(search.university);
+      return;
+    }
+    if (search.course) {
+      const matches = universities.filter((item) =>
+        item.courses?.some((course) => course.id === search.course),
+      );
+      if (matches.length === 1) setUniversityId(matches[0].id);
+    }
+  }, [universities, search.university, search.course]);
+
+  useEffect(() => {
+    if (!universityId) return;
+    if (courseId && !courses.some((course) => course.id === courseId)) {
+      setCourseId("");
+    }
+  }, [universityId, courses, courseId]);
 
   const qualificationOptions = useMemo(() => {
     if (qualification && !QUALIFICATIONS.includes(qualification as (typeof QUALIFICATIONS)[number])) {
@@ -89,6 +123,7 @@ function AdmissionPage() {
         name: parsed.data.name,
         email: parsed.data.email,
         phone: parsed.data.phone,
+        university: parsed.data.university,
         course: parsed.data.course,
         qualification: parsed.data.qualification,
         message: parsed.data.message || undefined,
@@ -138,17 +173,23 @@ function AdmissionPage() {
                 </div>
                 <Field label="Email *" name="email" error={errors.email}><Input name="email" type="email" placeholder="you@example.com" /></Field>
                 <div className="grid sm:grid-cols-2 gap-4">
-                  <Field label="Qualification *" name="qualification" error={errors.qualification}>
+                  <Field label="University *" name="university" error={errors.university}>
                     <select
-                      name="qualification"
+                      name="university"
                       required
-                      value={qualification}
-                      onChange={(e) => setQualification(e.target.value)}
+                      value={universityId}
+                      onChange={(e) => {
+                        setUniversityId(e.target.value);
+                        setCourseId("");
+                      }}
                       className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                      disabled={universitiesLoading}
                     >
-                      <option value="">Select…</option>
-                      {qualificationOptions.map((item) => (
-                        <option key={item} value={item}>{item}</option>
+                      <option value="">{universitiesLoading ? "Loading universities…" : "Select a university…"}</option>
+                      {universities.map((university) => (
+                        <option key={university.id} value={university.id}>
+                          {university.name}
+                        </option>
                       ))}
                     </select>
                   </Field>
@@ -159,17 +200,33 @@ function AdmissionPage() {
                       value={courseId}
                       onChange={(e) => setCourseId(e.target.value)}
                       className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                      disabled={coursesLoading}
+                      disabled={!universityId}
                     >
-                      <option value="">{coursesLoading ? "Loading courses…" : "Select a course…"}</option>
+                      <option value="">
+                        {!universityId ? "Select a university first…" : "Select a course…"}
+                      </option>
                       {courses.map((course) => (
-                        <option key={course._id} value={course._id}>
+                        <option key={course.id} value={course.id}>
                           {course.title}
                         </option>
                       ))}
                     </select>
                   </Field>
                 </div>
+                <Field label="Qualification *" name="qualification" error={errors.qualification}>
+                  <select
+                    name="qualification"
+                    required
+                    value={qualification}
+                    onChange={(e) => setQualification(e.target.value)}
+                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  >
+                    <option value="">Select…</option>
+                    {qualificationOptions.map((item) => (
+                      <option key={item} value={item}>{item}</option>
+                    ))}
+                  </select>
+                </Field>
                 <Field label="Message (optional)" name="message" error={errors.message}>
                   <Textarea name="message" rows={3} placeholder="Any question you'd like to ask?" />
                 </Field>
