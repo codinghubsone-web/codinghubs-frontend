@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Building2, CheckCircle2, GraduationCap, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Layout } from "@/components/site/Layout";
+import { useUniversities, type University } from "@/api/universities";
+import { mediaUrl } from "@/lib/config";
 
 export const Route = createFileRoute("/universities")({
   head: () => ({
@@ -19,16 +21,80 @@ export const Route = createFileRoute("/universities")({
   component: UniversitiesPage,
 });
 
-const unis = [
-  { name: "Guru Kashi University", short: "GKU", location: "Talwandi Sabo, Punjab", type: "State Private University", programs: ["BA", "BCA", "B.Com", "B.Sc", "MA", "M.Com", "MCA", "MBA"], approval: "UGC | AIU | AICTE", mode: "Regular / Distance" },
-  { name: "Lovely Professional University", short: "LPU", location: "Phagwara, Punjab", type: "Private University", programs: ["BCA", "MBA", "B.Com", "MCA", "BA"], approval: "UGC | NAAC A++", mode: "Online / Distance" },
-  { name: "IGNOU", short: "IGNOU", location: "New Delhi (Study Centre Punjab)", type: "Central Open University", programs: ["BA", "B.Com", "BCA", "MA", "MBA"], approval: "UGC | DEB", mode: "Distance / Online" },
-  { name: "Punjabi University", short: "PU", location: "Patiala, Punjab", type: "State University", programs: ["BA", "B.Com", "MA", "M.Com"], approval: "UGC | NAAC A", mode: "Distance" },
-  { name: "IK Gujral Punjab Technical University", short: "PTU", location: "Kapurthala, Punjab", type: "State Technical University", programs: ["BCA", "MCA", "MBA", "B.Sc IT"], approval: "UGC | AICTE", mode: "Distance / Online" },
-  { name: "Chandigarh University", short: "CU", location: "Mohali, Punjab", type: "Private University", programs: ["MBA", "MCA", "BCA", "B.Com"], approval: "UGC | NAAC A+", mode: "Online" },
-];
+function universityShort(name: string) {
+  const parts = name
+    .split(/\s+/)
+    .filter((word) => !["of", "the", "and", "&"].includes(word.toLowerCase()));
+  const letters = parts.map((word) => word[0]).join("").toUpperCase();
+  return letters.slice(0, 3) || name.slice(0, 3).toUpperCase();
+}
+
+function formatUniversityType(type?: string) {
+  if (!type) return "";
+  const labels: Record<string, string> = {
+    state: "State University",
+    private: "Private University",
+    central: "Central University",
+    deemed: "Deemed University",
+  };
+  return labels[type.toLowerCase()] || type;
+}
+
+function formatEducationType(educationType?: string) {
+  if (!educationType) return "";
+  const labels: Record<string, string> = {
+    both: "Regular / Distance",
+    regular: "Regular",
+    distance: "Distance",
+    online: "Online",
+  };
+  return labels[educationType.toLowerCase()] || educationType;
+}
+
+function UniversityCard({ university }: { university: University }) {
+  const short = universityShort(university.name);
+  const logo = mediaUrl(university.logo);
+  const courses = (university.courses ?? []).filter((course) => course.isActive !== false);
+  const typeLabel = formatUniversityType(university.type);
+  const mode = formatEducationType(university.educationType);
+
+  return (
+    <article className="rounded-2xl border bg-card p-6 hover:shadow-elegant hover:border-primary/40 transition">
+      <div className="flex items-start justify-between gap-3">
+        <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-primary text-primary-foreground font-extrabold">
+          {logo ? (
+            <img src={logo} alt={university.name} className="h-full w-full object-contain bg-white p-1" />
+          ) : (
+            short
+          )}
+        </div>
+        {mode ? (
+          <span className="text-[10px] font-bold uppercase tracking-wider text-success bg-success/10 rounded-full px-2 py-1">{mode}</span>
+        ) : null}
+      </div>
+      <h3 className="mt-4 font-bold text-lg leading-tight">{university.name}</h3>
+      <p className="text-xs text-muted-foreground mt-1">
+        {[university.address, typeLabel].filter(Boolean).join(" · ")}
+      </p>
+      {courses.length > 0 ? (
+        <div className="mt-4 flex flex-wrap gap-1.5">
+          {courses.map((course) => (
+            <span key={course.id} className="text-[11px] font-medium bg-accent text-primary rounded px-2 py-0.5">
+              {course.title}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      <Button asChild variant="cta" size="sm" className="mt-5 w-full">
+        <Link to="/admission">Apply for {short} <ArrowRight className="h-3.5 w-3.5" /></Link>
+      </Button>
+    </article>
+  );
+}
 
 function UniversitiesPage() {
+  const { data: universities = [], isLoading, isError } = useUniversities();
+
   return (
     <Layout>
       <section className="relative text-white" style={{ background: "var(--gradient-hero)" }}>
@@ -44,29 +110,24 @@ function UniversitiesPage() {
       </section>
 
       <section className="container-x py-14">
+        {isError && (
+          <div className="text-center py-12 text-muted-foreground">Unable to load universities. Please try again.</div>
+        )}
+
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {unis.map((u) => (
-            <article key={u.short} className="rounded-2xl border bg-card p-6 hover:shadow-elegant hover:border-primary/40 transition">
-              <div className="flex items-start justify-between gap-3">
-                <div className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground font-extrabold">
-                  {u.short.slice(0, 3)}
-                </div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-success bg-success/10 rounded-full px-2 py-1">{u.mode}</span>
-              </div>
-              <h3 className="mt-4 font-bold text-lg leading-tight">{u.name}</h3>
-              <p className="text-xs text-muted-foreground mt-1">{u.location} · {u.type}</p>
-              <div className="mt-3 text-xs font-semibold text-primary">{u.approval}</div>
-              <div className="mt-4 flex flex-wrap gap-1.5">
-                {u.programs.map((p) => (
-                  <span key={p} className="text-[11px] font-medium bg-accent text-primary rounded px-2 py-0.5">{p}</span>
-                ))}
-              </div>
-              <Button asChild variant="cta" size="sm" className="mt-5 w-full">
-                <Link to="/admission">Apply for {u.short} <ArrowRight className="h-3.5 w-3.5" /></Link>
-              </Button>
-            </article>
+          {isLoading &&
+            Array.from({ length: 6 }).map((_, index) => (
+              <div key={index} className="h-64 rounded-2xl border bg-muted/50 animate-pulse" />
+            ))}
+
+          {!isLoading && universities.map((university) => (
+            <UniversityCard key={university.id} university={university} />
           ))}
         </div>
+
+        {!isLoading && !isError && universities.length === 0 && (
+          <div className="text-center py-12 text-muted-foreground">No universities listed yet.</div>
+        )}
       </section>
 
       <section className="bg-accent/40 border-y py-14">

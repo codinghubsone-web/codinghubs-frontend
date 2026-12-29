@@ -11,6 +11,7 @@ import uniImg from "@/assets/university-courses.jpg";
 import { useFeaturedCourse } from "@/api/featuredCourse";
 import { useReviews } from "@/api/reviews";
 import { useHome, type HomeContent, type HomeStat } from "@/api/home";
+import { useUniversities } from "@/api/universities";
 import { mediaUrl } from "@/lib/config";
 
 export const Route = createFileRoute("/")({
@@ -258,7 +259,11 @@ function WhyChoose() {
 }
 
 function Partners() {
-  const partners = ["Guru Kashi University", "LPU", "IGNOU", "Punjabi University", "PTU", "Chandigarh University"];
+  const { data: universities = [] } = useUniversities();
+  const partners = universities.filter((university) => university.isFeatured).map((university) => university.name);
+
+  if (!partners.length) return null;
+
   return (
     <section className="container-x py-14">
       <div className="text-center">
@@ -271,6 +276,11 @@ function Partners() {
             {p}
           </div>
         ))}
+      </div>
+      <div className="mt-8 text-center">
+        <Button asChild variant="outline" size="lg">
+          <Link to="/universities">See All Universities <ArrowRight className="h-4 w-4" /></Link>
+        </Button>
       </div>
     </section>
   );
