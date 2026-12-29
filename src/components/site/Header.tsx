@@ -15,9 +15,9 @@ const desktopNav = [
 const mobileNav = [
   ...desktopNav,
   { to: "/universities", label: "Universities" },
-  { to: "/placements", label: "Placements" },
+  // { to: "/placements", label: "Placements" },
   { to: "/reviews", label: "Reviews" },
-  { to: "/blog", label: "Blog" },
+  // { to: "/blog", label: "Blog" },
   { to: "/faqs", label: "FAQs" },
 ];
 
